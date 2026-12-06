@@ -1,20 +1,15 @@
-#include <algorithm>
+#include <algorithm>#include <algorithm>
 #include <cstddef>
 #include <cstring>
 #include <iostream>
 #include <map>
 #include <memory>
-#include <stdexcept>
+#include <ostream>
 #include <string>
 #include <utility>
-#include <vector>
 
 class Draft {
 public:
-  std::unique_ptr<char[]> data_;
-  std::size_t capacity_ = 0;
-  std::size_t size_ = 0;
-
   Draft() = default;
   ~Draft() = default;
 
@@ -26,7 +21,7 @@ public:
       std::memcpy(data_.get(), other.data_.get(), other.size_);
   }
 
-  Draft(Draft &&other)
+  Draft(Draft &&other) noexcept
       : data_(std::move(other.data_)),
         capacity_(std::exchange(other.capacity_, 0)),
         size_(std::exchange(other.size_, 0)) {}
@@ -36,7 +31,7 @@ public:
     return *this;
   }
 
-  friend void swap(Draft &a, Draft &b) {
+  friend void swap(Draft &a, Draft &b) noexcept {
     using std::swap;
     swap(a.data_, b.data_);
     swap(a.capacity_, b.capacity_);
@@ -63,43 +58,63 @@ public:
       append(s, std::strlen(s));
   }
 
-  void append(const std::string s) {
+  void append(const std::string &s) {
     if (!s.empty())
       append(s.data(), s.size());
   }
+
+  void clear() {
+    data_.reset();
+    capacity_ = 0;
+    size_ = 0;
+  }
+
+  friend std::ostream &operator<<(std::ostream &os, const Draft &d) {
+    if (d.size_ == 0)
+      os << "(empty)";
+    else
+      os.write(d.data_.get(), static_cast<std::streamsize>(d.size_));
+    return os;
+  }
+
+private:
+  std::unique_ptr<char[]> data_;
+  std::size_t capacity_ = 0;
+  std::size_t size_ = 0;
 };
 
 int main() {
   std::map<std::string, Draft> drafts;
-  while (true) {
-    std::string inp;
-    std::cin >> inp;
-    if (inp == "new") {
+  std::string cmd;
+  while (std::cin >> cmd) {
+    if (cmd == "new") {
       std::string name;
-      std::cin >> name;
-      drafts.insert({name, Draft{}});
-    } else if (inp == "append") {
+      if (!(std::cin >> name))
+        return 0;
+      drafts.insert_or_assign(name, Draft{});
+    } else if (cmd == "append") {
       std::string name, text;
-      std::cin >> name >> text;
+      if (!(std::cin >> name >> text))
+        return 0;
       drafts[name].append(text);
-    } else if (inp == "copy") {
-      std::string src, dst;
-      std::cin >> dst >> src;
+    } else if (cmd == "copy") {
+      std::string dst, src;
+      if (!(std::cin >> dst >> src))
+        return 0;
       drafts[dst] = drafts[src];
-    } else if (inp == "move") {
-      std::string src, dst;
-      std::cin >> dst >> src;
+    } else if (cmd == "move") {
+      std::string dst, src;
+      if (!(std::cin >> dst >> src))
+        return 0;
       drafts[dst] = std::move(drafts[src]);
-    } else if (inp == "show") {
+    } else if (cmd == "show") {
       std::string name;
-      std::cin >> name;
-      if (drafts[name].size_ > 0) {
-        std::cout << drafts[name].data_.get() << '\n';
-      } else {
-        std::cout << "(empty)\n";
-      }
-    } else {
+      if (!(std::cin >> name))
+        return 0;
+      std::cout << drafts[name] << '\n';
+    } else if (cmd == "quit") {
       return 0;
     }
   }
+  return 0;
 }

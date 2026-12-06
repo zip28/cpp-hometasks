@@ -1,10 +1,6 @@
 #include <algorithm>
-#include <cstddef>
-#include <cstring>
+#include <functional>
 #include <iostream>
-#include <map>
-#include <memory>
-#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -18,57 +14,60 @@ struct Request {
 struct IsCourse {
   int target;
   explicit IsCourse(int c) : target(c) {}
-  bool operator()(const Request &r) const {
-    if (target == -1)
-      return true;
-    return r.course == target;
-  }
+  bool operator()(const Request &r) const { return r.course == target; }
 };
 
+void apply_filter(std::vector<Request> &vec,
+                  std::function<bool(const Request &)> pred) {
+  std::vector<Request> kept;
+  for (const auto &r : vec)
+    if (pred(r))
+      kept.push_back(r);
+  vec = std::move(kept);
+}
+
 int main() {
-  std::vector<Request> vec{};
+  std::vector<Request> vec;
 
-  auto Filter = [&](int c) {
-    IsCourse comp{c};
-    std::vector<Request> new_vec{};
-    for (int i = 0; i < vec.size(); ++i) {
-      if (comp(vec[i]))
-        new_vec.push_back(vec[i]);
-    }
-    vec = new_vec;
-  };
-
-  auto Print = [&]() {
-    if (vec.empty()) {
-      std::cout << "(empty)\n";
-    } else {
-      for (int i = 0; i < vec.size(); ++i) {
-        std::cout << vec[i].id << ':' << vec[i].course << ':' << vec[i].priority
-                  << ' ';
-      }
-      std::cout << '\n';
-    }
-  };
-
-  while (true) {
-    std::string inp;
-    std::cin >> inp;
-    if (inp == "add") {
+  std::string cmd;
+  while (std::cin >> cmd) {
+    if (cmd == "add") {
       int id, course, priority;
       std::cin >> id >> course >> priority;
       vec.push_back({id, course, priority});
-    } else if (inp == "print") {
-      Print();
-    } else if (inp == "filter_course") {
+    } else if (cmd == "print") {
+      if (vec.empty()) {
+        std::cout << "(empty)\n";
+      } else {
+        for (std::size_t i = 0; i < vec.size(); ++i) {
+          if (i)
+            std::cout << ' ';
+          std::cout << vec[i].id << ':' << vec[i].course << ':'
+                    << vec[i].priority;
+        }
+        std::cout << '\n';
+      }
+    } else if (cmd == "filter_course") {
       int c;
       std::cin >> c;
-      Filter(c);
-    } else if (inp == "sort_priority") {
+      apply_filter(vec, IsCourse{c});
+    } else if (cmd == "filter_priority") {
+      int k;
+      std::cin >> k;
+      apply_filter(vec, [k](const Request &r) { return r.priority >= k; });
+    } else if (cmd == "sort_priority") {
       std::sort(vec.begin(), vec.end(), [](const Request &a, const Request &b) {
         return a.priority > b.priority;
       });
-    } else {
+    } else if (cmd == "sort_course") {
+      std::sort(vec.begin(), vec.end(), [](const Request &a, const Request &b) {
+        return a.course < b.course;
+      });
+    } else if (cmd == "quit") {
       return 0;
+    } else {
+      std::cout << "error\n";
     }
   }
+  return 0;
 }
